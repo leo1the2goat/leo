@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PokeValue AI - Pokemon Card Valuation</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="bg-gradient-overlay"></div>
+
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo">
+                <i class="fa-solid fa-wand-magic-sparkles logo-icon"></i>
+                <h1>PokéValue <span class="accent-text">AI</span></h1>
+            </div>
+            
+            <div class="header-actions">
+                <div class="status-badge" id="api-status">
+                    <span class="status-indicator yellow"></span>
+                    <span class="status-label">Demo Mode</span>
+                </div>
+                <button class="icon-button" id="settings-toggle" title="API Settings">
+                    <i class="fa-solid fa-sliders"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Settings Panel (Slide down or overlay) -->
+    <section class="settings-drawer" id="settings-drawer">
+        <div class="drawer-content">
+            <h3><i class="fa-solid fa-gears"></i> API Configuration</h3>
+            <p class="drawer-desc">By default, the app runs in <strong>Demo Mode</strong> returning mock cards. Input your Ximilar token to search real cards.</p>
+            
+            <div class="input-group">
+                <label for="ximilar-token-input">Ximilar API Token</label>
+                <div class="input-wrapper">
+                    <i class="fa-solid fa-key input-icon"></i>
+                    <input type="password" id="ximilar-token-input" placeholder="Token a5b9c8d7...">
+                </div>
+                <small>Get a token at <a href="https://app.ximilar.com/" target="_blank" rel="noopener">app.ximilar.com</a></small>
+            </div>
+
+            <div class="drawer-actions">
+                <button class="btn btn-secondary" id="settings-clear">Clear Key</button>
+                <button class="btn btn-primary" id="settings-save">Save & Connect</button>
+            </div>
+        </div>
+    </section>
+
+    <main class="app-main">
+        <div class="grid-container">
+            
+            <!-- Left Column: Camera Scanner & Input -->
+            <section class="card scanner-section">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-camera"></i> Card Scanner</h2>
+                    <div class="camera-selector-wrapper">
+                        <select id="camera-select" class="custom-select">
+                            <option value="">Loading cameras...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="scanner-viewport">
+                    <!-- Live Camera Stream -->
+                    <video id="video-stream" autoplay playsinline class="hidden"></video>
+                    
+                    <!-- Captured / Uploaded Image Preview -->
+                    <img id="image-preview" class="hidden" alt="Pokemon Card Preview">
+
+                    <!-- Viewport Overlays -->
+                    <div class="scan-laser hidden" id="scan-laser"></div>
+                    
+                    <div class="viewport-placeholder" id="viewport-placeholder">
+                        <i class="fa-solid fa-qrcode placeholder-icon"></i>
+                        <p>Start your camera or drag a card photo here</p>
+                        <button class="btn btn-primary btn-sm" id="btn-enable-camera">
+                            <i class="fa-solid fa-video"></i> Start Camera
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Control Buttons -->
+                <div class="scanner-controls">
+                    <button class="btn btn-primary disabled" id="btn-capture" disabled>
+                        <i class="fa-solid fa-circle-dot"></i> Capture Card
+                    </button>
+                    <button class="btn btn-secondary" id="btn-upload-trigger">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Upload Photo
+                    </button>
+                    <input type="file" id="file-input" accept="image/*" class="hidden">
+                    <button class="btn btn-danger hidden" id="btn-stop-camera">
+                        <i class="fa-solid fa-video-slash"></i> Stop
+                    </button>
+                </div>
+
+                <!-- Drag and drop zone -->
+                <div class="drop-zone" id="drop-zone">
+                    <i class="fa-solid fa-file-image drop-icon"></i>
+                    <span>Drag & drop card photo here</span>
+                </div>
+
+                <!-- Simulation tools (Always helpful for quick user tests) -->
+                <div class="demo-selector-panel">
+                    <div class="demo-divider">
+                        <span>Or Test with Demo Cards</span>
+                    </div>
+                    <div class="demo-buttons">
+                        <button class="demo-card-btn" data-card="pikachu">
+                            <img src="https://images.pokemontcg.io/base1/58.png" alt="Pikachu" loading="lazy">
+                            <span>Pikachu</span>
+                        </button>
+                        <button class="demo-card-btn" data-card="charizard">
+                            <img src="https://images.pokemontcg.io/base1/4.png" alt="Charizard" loading="lazy">
+                            <span>Charizard</span>
+                        </button>
+                        <button class="demo-card-btn" data-card="mewtwo">
+                            <img src="https://images.pokemontcg.io/base1/10.png" alt="Mewtwo" loading="lazy">
+                            <span>Mewtwo</span>
+                        </button>
+                        <button class="demo-card-btn" data-card="lugia">
+                            <img src="https://images.pokemontcg.io/neo1/9.png" alt="Lugia" loading="lazy">
+                            <span>Lugia</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Card Valuation & Details -->
+            <section class="card details-section">
+                
+                <!-- State 1: Empty / Waiting -->
+                <div class="state-panel active" id="state-empty">
+                    <div class="floating-cards">
+                        <div class="floating-card c1"></div>
+                        <div class="floating-card c2"></div>
+                        <div class="floating-card c3"></div>
+                    </div>
+                    <h2>Awaiting Scan</h2>
+                    <p>Take a photo or upload an image of a Pokémon card to find its identity, release date, and market value instantly.</p>
+                </div>
+
+                <!-- State 2: Scanning / Loading -->
+                <div class="state-panel hidden" id="state-loading">
+                    <div class="radar-scanner">
+                        <div class="radar-circle rc1"></div>
+                        <div class="radar-circle rc2"></div>
+                        <div class="radar-circle rc3"></div>
+                        <i class="fa-solid fa-magnifying-glass-dollar radar-icon"></i>
+                    </div>
+                    <h2>Analyzing Card...</h2>
+                    <div class="loading-steps">
+                        <div class="step active" id="step-detect">
+                            <i class="fa-solid fa-check step-check"></i>
+                            <i class="fa-solid fa-spinner fa-spin step-spinner"></i>
+                            <span>Detecting card borders & features</span>
+                        </div>
+                        <div class="step" id="step-ximilar">
+                            <i class="fa-solid fa-check step-check"></i>
+                            <i class="fa-solid fa-spinner fa-spin step-spinner"></i>
+                            <span>Matching Ximilar database</span>
+                        </div>
+                        <div class="step" id="step-enrich">
+                            <i class="fa-solid fa-check step-check"></i>
+                            <i class="fa-solid fa-spinner fa-spin step-spinner"></i>
+                            <span>Fetching market value & release date</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- State 3: Valuation Results -->
+                <div class="state-panel hidden" id="state-results">
+                    <div class="result-header">
+                        <div class="card-title-block">
+                            <span class="card-set-badge" id="res-set">Base Set</span>
+                            <h2 class="card-name" id="res-name">Charizard</h2>
+                            <div class="card-meta">
+                                <span id="res-number">4/102</span> &bull; <span id="res-rarity">Rare Holo</span>
+                            </div>
+                        </div>
+                        <div class="source-tag" id="res-source">Live Search</div>
+                    </div>
+
+                    <!-- Main Metric: Valuation -->
+                    <div class="valuation-block">
+                        <div class="price-container">
+                            <div class="price-box usd">
+                                <span class="currency-symbol">$</span>
+                                <span class="price-val" id="res-price-usd">385.50</span>
+                                <span class="price-label">USD Est. Value</span>
+                            </div>
+                            <div class="price-box eur">
+                                <span class="currency-symbol">€</span>
+                                <span class="price-val" id="res-price-eur">350.00</span>
+                                <span class="price-label">EUR Est. Value</span>
+                            </div>
+                        </div>
+                        <div class="release-date-badge">
+                            <i class="fa-solid fa-calendar-days"></i>
+                            <span>Released: <strong id="res-date">January 9, 1999</strong></span>
+                        </div>
+                    </div>
+
+                    <!-- Visual Comparison (Original Photo vs Official Image) -->
+                    <div class="visual-comparison">
+                        <div class="img-box">
+                            <span class="img-label">Your Photo</span>
+                            <div class="img-wrapper">
+                                <img id="res-photo-user" src="" alt="User photo">
+                            </div>
+                        </div>
+                        <div class="img-box">
+                            <span class="img-label">Database Scan</span>
+                            <div class="img-wrapper">
+                                <img id="res-photo-db" src="" alt="Database image">
+                                <div class="img-placeholder" id="res-photo-db-placeholder">
+                                    <i class="fa-solid fa-image"></i>
+                                    <span>No Scan Available</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Marketplace Links -->
+                    <div class="action-footer">
+                        <h3>Check Listings & Sales:</h3>
+                        <div class="marketplace-buttons">
+                            <a href="#" target="_blank" class="btn btn-market btn-ebay" id="lnk-ebay">
+                                <i class="fa-brands fa-ebay"></i> eBay Sales
+                            </a>
+                            <a href="#" target="_blank" class="btn btn-market btn-tcgplayer" id="lnk-tcgplayer">
+                                <i class="fa-solid fa-shop"></i> TCGplayer listings
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <footer class="app-footer">
+        <p>&copy; 2026 PokéValue AI. Powered by Ximilar Collectibles & Pokémon TCG APIs.</p>
+    </footer>
+
+    <!-- Frontend logic -->
+    <script src="app.js"></script>
+</body>
+</html>
